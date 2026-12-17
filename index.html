@@ -597,13 +597,24 @@
                     required
                     placeholder="請輸入完成數量 (若無產出可填 0)"
                     oninput="this.value = this.value.replace(/\D/g, '')"
-                    onkeydown="jumpToNext(event, 'unitSeconds')" 
+                    onkeydown="jumpToNext(event, 'defectQty')"
                     onkeyup="if(event.key === 'Enter' || event.keyCode === 13) { event.preventDefault(); }"
                     disabled
                 >
                 <div class="time-hint">
                     💡 只能輸入純數字，系統會自動過濾符號
                 </div>
+            </div>
+
+            <div class="form-group">
+                <label for="defectQty">製程產出不良數量(pcs)</label>
+                <input type="text" id="defectQty" inputmode="numeric" pattern="[0-9]*"
+                    value="0" onkeydown="jumpToNext(event, 'defectReason')" disabled>
+            </div>
+
+            <div class="form-group">
+                <label for="defectReason">不良原因 (選填)</label>
+                <input type="text" id="defectReason" onkeydown="jumpToNext(event, 'unitSeconds')" disabled>
             </div>
 
             <!-- 單件秒數 -->
@@ -1705,7 +1716,7 @@ function checkUserPermission(userId, displayName) {
 
     function unlockFormFields() {
         const fieldsToUnlock = [
-            'endTime', 'workingHoursDisplay', 'qty', 'unitSeconds', 
+            'endTime', 'workingHoursDisplay', 'qty', 'defectQty', 'defectReason', 'unitSeconds',
             'addInvalidBtn', 'remark', 'submitBtn'
         ];
 
@@ -1868,6 +1879,7 @@ function fetchLastRecord() {
     const url =
         `${GAS_WEB_APP_URL}` +
         `?action=getLastRecord` +
+        `&loginToken=${encodeURIComponent(lightLoginToken)}` +
         `&date=${encodeURIComponent(date)}` +
         `&shift=${encodeURIComponent(shift)}` +
         `&machine=${encodeURIComponent(machine)}` +
@@ -2672,6 +2684,16 @@ function fetchLastRecord() {
             return;
         }
 
+        const defectField = document.getElementById('defectQty');
+        const defectInput = defectField.value.trim();
+        const defectQty = defectInput === '' ? 0 : Number(defectInput);
+        if ((defectInput !== '' && !/^\d+$/.test(defectInput)) ||
+            !Number.isSafeInteger(defectQty) || defectQty > qty) {
+            alert('不良數量須為非負整數，且不得大於完成數量。');
+            defectField.focus();
+            return false;
+        }
+
         const unitSecondsInput = document.getElementById('unitSeconds').value.trim();
         const unitSeconds = unitSecondsInput !== "" ? Number(Number(unitSecondsInput).toFixed(1)) : 0;
 
@@ -2844,6 +2866,8 @@ function fetchLastRecord() {
             endTime: endTime,
             workingHours: workingHours,
             qty: qty,
+            defectQty: defectQty,
+            defectReason: document.getElementById('defectReason').value.trim(),
             unitSeconds: unitSeconds,
             invalidItems: invalidItems,
             remark: document.getElementById('remark').value
@@ -2869,6 +2893,8 @@ function fetchLastRecord() {
             <b>開始時間：</b>${data.startTime}<br>
             <b>結束時間：</b>${data.endTime || '（未填）'}<br>
             <b>完成數量：</b>${data.qty} pcs<br>
+            <b>製程產出不良數量(pcs)：</b>${data.defectQty}<br>
+            <b>不良原因：</b><span id="summaryDefectReason"></span><br>
             <b>單件工時(sec)：</b>${data.unitSeconds || 0} 秒<br>
         `;
 
@@ -2884,6 +2910,7 @@ function fetchLastRecord() {
         }
 
         document.getElementById('summaryText').innerHTML = html;
+        document.getElementById('summaryDefectReason').textContent = data.defectReason || '（未填）';
         document.getElementById('confirmModal').style.display = 'flex';
     }
 
@@ -3002,6 +3029,8 @@ function fetchLastRecord() {
 
     function resetFormAfterSubmit() {
         document.getElementById('qty').value = '';
+        document.getElementById('defectQty').value = '0';
+        document.getElementById('defectReason').value = '';
         document.getElementById('unitSeconds').value = '';
         document.getElementById('startTime').value = '';
         document.getElementById('endTime').value = '';
